@@ -47,6 +47,8 @@ class SwitchInputManager : public InputManager
 
     short getControllersConnectedCount() override;
 
+    unsigned getControllersConnectedMask() override;
+
     void updateUnifiedControllerState(ControllerState* state) override;
 
     void updateControllerState(ControllerState* state, int controller) override;
@@ -149,6 +151,10 @@ class SwitchInputManager : public InputManager
     PadState padStateHandheld;
     HidVibrationDeviceHandle m_vibration_device_handheld[2];
     PadState padsState[GAMEPADS_MAX];
+    // Source of each player: HANDHELD_SOURCE, an index into padsState, or NO_SOURCE.
+    static constexpr int HANDHELD_SOURCE = GAMEPADS_MAX;
+    static constexpr int NO_SOURCE       = -1;
+    std::array<int, GAMEPADS_MAX> players;
     HidVibrationDeviceHandle m_vibration_device_handles[GAMEPADS_MAX][2];
     int m_vibration_device_counts[GAMEPADS_MAX] = { };
     u32 padsStyleSet[GAMEPADS_MAX];
@@ -173,6 +179,8 @@ class SwitchInputManager : public InputManager
     void upToDateMouseState();
     void hidInitializeKeyboardMap();
     void updateControllerStateInner(ControllerState* state, PadState* pad);
+    void updatePlayers();
+    PadState* playerPad(int controller);
     void sendRumbleInternal(HidVibrationDeviceHandle vibration_device[2], int count,
         unsigned short lowFreqMotor, unsigned short highFreqMotor);
     void sendRumble(unsigned short controller, unsigned short lowFreqMotor, unsigned short highFreqMotor, 
