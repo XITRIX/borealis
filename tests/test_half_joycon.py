@@ -34,6 +34,13 @@ int main(){
     ControllerState state{};
     assert(halfJoyConSide(1)==HalfJoyConSide::NONE);
     assert(halfJoyConSide(8)==HalfJoyConSide::LEFT&&halfJoyConSide(16)==HalfJoyConSide::RIGHT);
+    const HidVector raw = {1.0f, 2.0f, 3.0f};
+    const auto leftMotion = switchMotionAxes(raw, halfJoyConSide(HidNpadStyleTag_NpadJoyLeft));
+    const auto rightMotion = switchMotionAxes(raw, halfJoyConSide(HidNpadStyleTag_NpadJoyRight));
+    const auto pairedMotion = switchMotionAxes(raw, halfJoyConSide(HidNpadStyleSet_NpadFullCtrl));
+    assert(leftMotion.x == -2.0f && leftMotion.y == 1.0f && leftMotion.z == 3.0f);
+    assert(rightMotion.x == 2.0f && rightMotion.y == -1.0f && rightMotion.z == 3.0f);
+    assert(pairedMotion.x == 1.0f && pairedMotion.y == 3.0f && pairedMotion.z == -2.0f);
     assert(halfJoyConSystemClaims(left,HalfJoyConSide::LEFT)==1);
     assert(halfJoyConSystemClaims(right,HalfJoyConSide::RIGHT)==2);
     applyHalfJoyConMapping(&state,left,HalfJoyConSide::LEFT,HidNpadButton_Minus,false,false);
@@ -85,6 +92,7 @@ int main(){
         )
         (tmp / "switch.h").write_text(
             "#pragma once\n#include <cstdint>\nusing u64=uint64_t;using u32=uint32_t;\n"
+            "struct HidVector {float x, y, z;};\n"
             "#define BITL(n) (1ULL<<(n))\n"
             + buttons
             + "\nconstexpr u32 HidNpadStyleTag_NpadJoyLeft=8,HidNpadStyleTag_NpadJoyRight=16,HidNpadStyleSet_NpadFullCtrl=7;\n"

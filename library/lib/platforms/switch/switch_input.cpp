@@ -646,27 +646,28 @@ void SwitchInputManager::handleControllerSensors()
 
     for (int player = 0; player < GAMEPADS_MAX; player++)
     {
+        const int source = players[player];
         HidSixAxisSensorState sixaxis = { };
-        if (players[player] == NO_SOURCE || !readMotion(players[player], &sixaxis))
+        if (source == NO_SOURCE || !readMotion(source, &sixaxis))
             continue;
 
+        const auto side = halfJoyConSide(motions[source].style);
+        const auto accel = switchMotionAxes(sixaxis.acceleration, side);
+        const auto gyro = switchMotionAxes(sixaxis.angular_velocity, side);
         // HID reports acceleration in G, SensorEvent carries m/s² as SDL does.
         const float gravity = 9.80665f;
         auto accelState     = SensorEvent{
             player,
             SensorEventType::ACCEL,
-            { -sixaxis.acceleration.x * gravity,
-              -sixaxis.acceleration.z * gravity,
-              sixaxis.acceleration.y * gravity
-            },
+            { -accel.x * gravity, -accel.y * gravity, -accel.z * gravity },
             0
         };
         auto gyroState = SensorEvent{
             player,
             SensorEventType::GYRO,
-            { static_cast<float>(sixaxis.angular_velocity.x * 2.0f * M_PI),
-              static_cast<float>(sixaxis.angular_velocity.z * 2.0f * M_PI),
-              static_cast<float>(-sixaxis.angular_velocity.y * 2.0f * M_PI)
+            { static_cast<float>(gyro.x * 2.0f * M_PI),
+              static_cast<float>(gyro.y * 2.0f * M_PI),
+              static_cast<float>(gyro.z * 2.0f * M_PI)
             },
             0 };
         getControllerSensorStateChanged()->fire(accelState);

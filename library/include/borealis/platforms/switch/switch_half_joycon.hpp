@@ -16,6 +16,17 @@ inline HalfJoyConSide halfJoyConSide(u32 style)
     return HalfJoyConSide::NONE;
 }
 
+// For single Joy-Cons, raw Z is perpendicular to the button face. The two
+// halves turn in opposite directions to place SL and SR at the top.
+inline HidVector switchMotionAxes(HidVector raw, HalfJoyConSide side)
+{
+    if (side == HalfJoyConSide::LEFT)
+        return { -raw.y, raw.x, raw.z };
+    if (side == HalfJoyConSide::RIGHT)
+        return { raw.y, -raw.x, raw.z };
+    return { raw.x, raw.z, -raw.y };
+}
+
 inline std::array<u64, 12> halfJoyConButtonMasks(HalfJoyConSide side)
 {
     if (side == HalfJoyConSide::LEFT)
