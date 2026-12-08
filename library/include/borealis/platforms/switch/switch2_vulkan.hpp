@@ -90,6 +90,7 @@ class Switch2VulkanContext
     VkSwapchainKHR swapchain = VK_NULL_HANDLE;
     VkFormat format = VK_FORMAT_R8G8B8A8_UNORM, stencilFormat = VK_FORMAT_D24_UNORM_S8_UINT;
     std::array<Flight, 2> flights { };
+    VkFence imageFree = VK_NULL_HANDLE;
     std::vector<Target> targets;
     uint32_t imageIndex = 0;
     bool resizePending  = false;
@@ -101,6 +102,7 @@ class Switch2VulkanContext
     FramePresentation presentation;
     uint64_t statsStart = 0, presents = 0, newFrames = 0, repeats = 0, skipped = 0;
     uint64_t directPresents = 0, copyPresents = 0, texelPresents = 0, storagePresents = 0;
+    uint64_t imageWaits = 0, imageWaitNs = 0, imageWaitMaxNs = 0;
     std::mutex wakeMutex;
     std::condition_variable frameReady;
     uint64_t wakeGeneration = 0, observedGeneration = 0;
