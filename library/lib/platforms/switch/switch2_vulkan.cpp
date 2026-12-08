@@ -136,6 +136,8 @@ Switch2VulkanContext::Switch2VulkanContext()
         VkSemaphoreCreateInfo semaphore { VK_STRUCTURE_TYPE_SEMAPHORE_CREATE_INFO };
         check(vkCreateSemaphore(device, &semaphore, nullptr, &flight.acquired), "acquire semaphore");
     }
+    VkFenceCreateInfo imageFence { VK_STRUCTURE_TYPE_FENCE_CREATE_INFO };
+    check(vkCreateFence(device, &imageFence, nullptr, &imageFree), "image fence");
     recreate();
     VKNVGCreateInfo nvg { };
     nvg.gpu                      = physical;
@@ -344,10 +346,13 @@ void Switch2VulkanContext::reportPresentation(uint64_t now)
     if (elapsed < 1000000000)
         return;
     videoFPS = float(newFrames) * 1000000000.0f / elapsed;
-    brls::Logger::info("SWITCH2_VULKAN_PRESENT: presents={} newVideo={} repeatedVideo={} directBuffer={} copyBuffer={} texel={} storage={} skipped={} uniqueFPS={:.1f} frameDriven={}",
-        presents, newFrames, repeats, directPresents, copyPresents, texelPresents, storagePresents, skipped, videoFPS, presentation.isFrameDriven());
+    const double imageWaitMs = imageWaits ? double(imageWaitNs) / imageWaits / 1000000.0 : 0;
+    brls::Logger::info("SWITCH2_VULKAN_PRESENT: presents={} newVideo={} repeatedVideo={} directBuffer={} copyBuffer={} texel={} storage={} skipped={} uniqueFPS={:.1f} frameDriven={} imageWaitMs={:.2f}/{:.2f}",
+        presents, newFrames, repeats, directPresents, copyPresents, texelPresents, storagePresents, skipped, videoFPS, presentation.isFrameDriven(),
+        imageWaitMs, double(imageWaitMaxNs) / 1000000.0);
     presents = newFrames = repeats = skipped = 0;
     directPresents = copyPresents = texelPresents = storagePresents = 0;
+    imageWaits = imageWaitNs = imageWaitMaxNs = 0;
     statsStart                                                      = now;
 }
 
@@ -527,17 +532,29 @@ void Switch2VulkanContext::begin()
     release(flight);
     if (!imageAcquired)
     {
-        VkResult rc = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, flight.acquired, VK_NULL_HANDLE, &imageIndex);
+        check(vkResetFences(device, 1, &imageFree), "reset image fence");
+        VkResult rc = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, flight.acquired, imageFree, &imageIndex);
         if (rc == VK_ERROR_OUT_OF_DATE_KHR)
         {
             recreate();
-            rc = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, flight.acquired, VK_NULL_HANDLE, &imageIndex);
+            rc = vkAcquireNextImageKHR(device, swapchain, UINT64_MAX, flight.acquired, imageFree, &imageIndex);
         }
         if (rc == VK_SUBOPTIMAL_KHR)
             resizePending = true;
         else
             check(rc, "acquire");
         imageAcquired = true;
+        // Acquire returns an image the display may still show. Draw only once
+        // it is released, so the frame waits in the app, where a newer video
+        // frame can still replace it, rather than in the display queue.
+        const auto waitStart = std::chrono::steady_clock::now();
+        check(vkWaitForFences(device, 1, &imageFree, VK_TRUE, UINT64_MAX), "image release");
+        const uint64_t waited = std::chrono::duration_cast<std::chrono::nanoseconds>(
+            std::chrono::steady_clock::now() - waitStart)
+                                    .count();
+        ++imageWaits;
+        imageWaitNs += waited;
+        imageWaitMaxNs = std::max(imageWaitMaxNs, waited);
     }
     check(vkResetCommandBuffer(command(), 0), "reset commands");
     VkCommandBufferBeginInfo begin { VK_STRUCTURE_TYPE_COMMAND_BUFFER_BEGIN_INFO };
@@ -655,6 +672,7 @@ Switch2VulkanContext::~Switch2VulkanContext()
         vkDestroyFence(device, flight.fence, nullptr);
         vkDestroySemaphore(device, flight.acquired, nullptr);
     }
+    vkDestroyFence(device, imageFree, nullptr);
     vkDestroyCommandPool(device, commandPool, nullptr);
     active = nullptr;
     vkDestroyDevice(device, nullptr);
