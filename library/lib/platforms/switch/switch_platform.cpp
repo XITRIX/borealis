@@ -109,7 +109,8 @@ SwitchPlatform::SwitchPlatform()
     this->imeManager  = new SwitchImeManager();
 
     appletHook(&applet_hook_cookie, on_applet_hook, this);
-    appletSetFocusHandlingMode(AppletFocusHandlingMode_NoSuspend);
+    if (appletGetAppletType() == AppletType_Application)
+        appletSetFocusHandlingMode(AppletFocusHandlingMode_SuspendHomeSleepNotify);
 }
 
 void SwitchPlatform::createWindow(std::string windowTitle, uint32_t windowWidth, uint32_t windowHeight, float windowXPos, float windowYPos)
@@ -316,6 +317,8 @@ std::string SwitchPlatform::getHomeDirectory(std::string appName)
 SwitchPlatform::~SwitchPlatform()
 {
     appletUnhook(&applet_hook_cookie);
+    if (appletGetAppletType() == AppletType_Application)
+        appletSetFocusHandlingMode(AppletFocusHandlingMode_SuspendHomeSleep);
 
     delete this->audioPlayer;
     delete this->inputManager;
